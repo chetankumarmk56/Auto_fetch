@@ -1,0 +1,15 @@
+httpx>=0.27
+brotli>=1.1          # lets httpx decode brotli ('br') responses from CDNs
+pypdf>=4.2
+openai>=1.40
+python-dotenv>=1.0
+
+# Web UI (server.py only — the autofetch core needs none of these)
+fastapi>=0.110
+uvicorn>=0.29
+
+# Playwright rendering fallback for JS-rendered official pages (last-resort tier).
+# After installing, run:  python -m playwright install chromium
+# It prefers your system Chrome (channel="chrome"); bundled Chromium is a fallback
+# but is blocked by some bot-walls (e.g. Akamai), so real Chrome is recommended.
+playwright>=1.40

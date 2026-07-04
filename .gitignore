@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Runtime artifacts
+output/
+cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.claude/

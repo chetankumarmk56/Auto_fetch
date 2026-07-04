@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>autofetch — Manual &amp; Warranty Finder</title>
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171d2b;
+    --panel-2: #1e2536;
+    --border: #2a3346;
+    --text: #e6ebf5;
+    --muted: #8b97ad;
+    --accent: #5b8def;
+    --accent-2: #3f6fd6;
+    --ok: #37c877;
+    --ok-dim: #1f5a3c;
+    --fail: #ef5b6b;
+    --fail-dim: #5a2530;
+    --warn: #f2b34a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #1b2540 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 40px 20px 80px; }
+  header h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  header p { color: var(--muted); margin: 0 0 24px; }
+  .logo { color: var(--accent); }
+
+  .banner {
+    display: none;
+    background: var(--fail-dim);
+    border: 1px solid var(--fail);
+    color: #ffd9dd;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    margin-bottom: 18px;
+  }
+  .banner.show { display: block; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+
+  form .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .field { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 13px; color: var(--muted); }
+  input[type="text"] {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 14px; flex-wrap: wrap; }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; cursor: pointer; user-select: none; }
+  button.submit {
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    color: white; border: none; border-radius: 10px;
+    padding: 12px 22px; font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: filter .15s, transform .05s;
+  }
+  button.submit:hover { filter: brightness(1.07); }
+  button.submit:active { transform: translateY(1px); }
+  button.submit:disabled { opacity: .55; cursor: default; }
+
+  .examples { margin-top: 14px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 5px 10px; border-radius: 999px; cursor: pointer; font-size: 12.5px;
+  }
+  .chip:hover { border-color: var(--accent); }
+
+  .results { margin-top: 26px; display: grid; gap: 16px; }
+  .doc {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    animation: rise .25s ease;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .doc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .doc-title { font-size: 17px; font-weight: 600; text-transform: capitalize; }
+  .badge { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: .02em; }
+  .badge.ok { background: var(--ok-dim); color: #9af0c1; border: 1px solid var(--ok); }
+  .badge.fail { background: var(--fail-dim); color: #ffc2c8; border: 1px solid var(--fail); }
+  .badge.cache { background: #24314a; color: #a9c4ff; border: 1px solid var(--accent); margin-left: 6px; }
+
+  .mtag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .mtag.exact { background: var(--ok-dim); color: #9af0c1; border: 1px solid var(--ok); }
+  .mtag.series_range { background: #2e2a12; color: #efdf8f; border: 1px solid var(--warn); }
+  .mtag.none { background: var(--fail-dim); color: #ffc2c8; border: 1px solid var(--fail); }
+  .mtag.provenance { background: #2a1f36; color: #d6b8ff; border: 1px solid #8b5cf6; }
+  .prov { margin-top: 12px; font-size: 12.5px; color: #cdb8ff; background: #1e1830; border: 1px solid #6d4bc4; border-radius: 10px; padding: 9px 12px; }
+  .prov a { color: #cdb8ff; word-break: break-all; }
+  .failwhy { margin: 2px 0 12px; font-size: 13.5px; color: #ffd9a8; background: #2e2410; border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; }
+
+  .ttag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .ttag.official { background: var(--ok-dim); color: #9af0c1; border: 1px solid var(--ok); }
+  .ttag.third_party { background: #2e2a12; color: #efdf8f; border: 1px solid var(--warn); }
+  .note { margin-top: 12px; font-size: 13px; color: #efdf8f; background: #2a2611; border: 1px solid var(--warn); border-radius: 10px; padding: 9px 12px; }
+
+  .wsum { margin-top: 14px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .wsum-h { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+  .wrow { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; font-size: 13.5px; padding: 3px 0; }
+  .wrow .wk { color: var(--muted); text-transform: capitalize; }
+
+  .kv { margin-top: 14px; font-size: 14px; display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; }
+  .kv .k { color: var(--muted); }
+  .kv a { color: var(--accent); word-break: break-all; }
+
+  .conf { margin-top: 14px; }
+  .conf-track { position: relative; height: 10px; background: var(--panel-2); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+  .conf-fill { height: 100%; background: linear-gradient(90deg, #2f9e63, var(--ok)); }
+  .conf-mark { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--warn); }
+  .conf-label { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+
+  .openbtn {
+    display: inline-block; margin-top: 14px; text-decoration: none;
+    background: var(--panel-2); border: 1px solid var(--accent); color: #cfe0ff;
+    padding: 9px 16px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  }
+  .openbtn:hover { background: #24314a; }
+
+  details.attempts { margin-top: 14px; }
+  details.attempts summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+  .attempt { border-left: 2px solid var(--border); padding: 6px 0 6px 12px; margin-top: 10px; font-size: 13px; }
+  .attempt .u { color: #cfe0ff; word-break: break-all; }
+  .attempt .r { color: var(--muted); margin-top: 2px; }
+  .attempt.rej .u::before { content: "✗ "; color: var(--fail); }
+  .attempt.acc .u::before { content: "✓ "; color: var(--ok); }
+
+  .empty { color: var(--muted); font-size: 14px; margin-top: 12px; }
+
+  .spinner {
+    width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.25);
+    border-top-color: white; border-radius: 50%; display: inline-block;
+    vertical-align: -3px; margin-right: 8px; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; text-align: center; }
+  footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 40px; }
+  code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="logo">◆</span> autofetch</h1>
+    <p>Find and validate the Owner's Manual &amp; Warranty PDFs for an exact product.</p>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="card">
+    <form id="form">
+      <div class="row">
+        <div class="field">
+          <label for="manufacturer">Manufacturer</label>
+          <input type="text" id="manufacturer" placeholder="e.g. Rheem" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="model">Model number</label>
+          <input type="text" id="model" placeholder="e.g. XE40M06ST45U1" autocomplete="off" required />
+        </div>
+      </div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="nocache" /> Skip cache (always hit the APIs)</label>
+        <button type="submit" class="submit" id="go">Find documents</button>
+      </div>
+    </form>
+    <div class="examples">
+      <span>Try:</span>
+      <span class="chip" data-m="Rheem" data-mo="XE40M06ST45U1">Rheem water heater</span>
+      <span class="chip" data-m="Whirlpool" data-mo="WRF535SWHZ">Whirlpool fridge</span>
+      <span class="chip" data-m="Bosch" data-mo="SHEM63W55N">Bosch dishwasher</span>
+      <span class="chip" data-m="GE" data-mo="JB645RKSS">GE range</span>
+    </div>
+  </div>
+
+  <div id="results" class="results"></div>
+
+  <footer>Manual and warranty run concurrently · a wrong document is rejected below the confidence threshold.</footer>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const results = $("#results");
+const form = $("#form");
+const goBtn = $("#go");
+
+// ── Key status banner ────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const h = await r.json();
+    const missing = [];
+    if (!h.serpapi_key) missing.push("SERPAPI_API_KEY");
+    if (!h.openai_key) missing.push("OPENAI_API_KEY");
+    if (missing.length) {
+      const b = $("#banner");
+      b.innerHTML = "⚠ Missing key(s): <b>" + missing.join(", ") +
+        "</b>. Add them to your <code>.env</code> and restart the server — " +
+        "affected results will come back as <b>failed</b> until then.";
+      b.classList.add("show");
+    }
+  } catch (_) { /* server not ready; ignore */ }
+}
+checkHealth();
+
+// ── Example chips ────────────────────────────────────────────────────
+document.querySelectorAll(".chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    $("#manufacturer").value = chip.dataset.m;
+    $("#model").value = chip.dataset.mo;
+    $("#model").focus();
+  });
+});
+
+// ── Submit ───────────────────────────────────────────────────────────
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const manufacturer = $("#manufacturer").value.trim();
+  const model = $("#model").value.trim();
+  if (!manufacturer || !model) return;
+
+  goBtn.disabled = true;
+  goBtn.innerHTML = '<span class="spinner"></span>Searching…';
+  results.innerHTML =
+    '<div class="doc"><div class="hint">Searching, downloading candidates, and validating with gpt-4o…<br>' +
+    'This can take up to a minute for a fresh model.</div></div>';
+
+  try {
+    const resp = await fetch("/api/fetch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ manufacturer, model, no_cache: $("#nocache").checked }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || ("HTTP " + resp.status));
+    }
+    const data = await resp.json();
+    render(data);
+  } catch (err) {
+    results.innerHTML =
+      '<div class="doc"><div class="badge fail">ERROR</div>' +
+      '<div class="empty">' + escapeHtml(String(err.message || err)) + '</div></div>';
+  } finally {
+    goBtn.disabled = false;
+    goBtn.textContent = "Find documents";
+  }
+});
+
+// ── Rendering ────────────────────────────────────────────────────────
+function render(data) {
+  results.innerHTML = "";
+  ["manual", "warranty"].forEach(dt => {
+    const r = data.results[dt];
+    if (r) results.appendChild(docCard(r));
+  });
+}
+
+function docCard(r) {
+  const el = document.createElement("div");
+  el.className = "doc";
+  const complete = r.status === "complete";
+  const cacheTag = r.cached ? '<span class="badge cache">cached</span>' : "";
+  const badge = complete
+    ? '<span class="badge ok">✓ complete</span>'
+    : '<span class="badge fail">✗ failed</span>';
+
+  let body = "";
+  if (complete) {
+    const v = r.validation || {};
+    const extracted = r.source === "extracted-from-manual";
+    const pct = Math.round((v.confidence ?? 0) * 100);
+
+    let kv = '<div class="kv">';
+    if (extracted) {
+      kv += '<div class="k">Source</div><div>📘 extracted from the owner’s manual</div>';
+    } else {
+      kv += '<div class="k">Source</div><div><a href="' + attr(sourceUrl(r)) +
+            '" target="_blank" rel="noopener">' + escapeHtml(sourceUrl(r)) + '</a></div>';
+    }
+    if (r.source_tier) {
+      const label = r.source_tier === "official" ? "official" : "third-party";
+      kv += '<div class="k">Origin</div><div><span class="ttag ' + attr(r.source_tier) +
+            '">' + escapeHtml(label) + '</span></div>';
+    }
+    if (v.model_match_type) {
+      kv += '<div class="k">Model match</div><div><span class="mtag ' + attr(v.model_match_type) +
+            '">' + escapeHtml(v.model_match_type) + '</span></div>';
+    }
+    if (v.reason) {
+      kv += '<div class="k">Reason</div><div>' + escapeHtml(v.reason) + '</div>';
+    }
+    kv += '</div>';
+    body += kv;
+
+    if (r.note) {
+      body += '<div class="note">⚠ ' + escapeHtml(r.note) + '</div>';
+    }
+
+    // Confidence bar only when there is an LLM validation (manual / standalone warranty).
+    if (r.validation) {
+      body += '<div class="conf"><div class="conf-track">' +
+        '<div class="conf-fill" style="width:' + pct + '%"></div>' +
+        '<div class="conf-mark" style="left:75%" title="0.75 threshold"></div>' +
+        '</div><div class="conf-label">confidence ' + (v.confidence ?? 0).toFixed(2) +
+        ' · threshold 0.75</div></div>';
+    }
+
+    // Provenance chain (Fix 3): model confirmed by a linked source.
+    if (r.provenance) {
+      body += '<div class="prov">🔗 <b>Provenance</b> — model not printed in the manual; ' +
+        'confirmed via <a href="' + attr(r.provenance.model_confirmed_by) + '" target="_blank" rel="noopener">' +
+        escapeHtml(r.provenance.model_confirmed_by) + '</a>, which links this manual.</div>';
+    }
+
+    // Warranty terms extracted from the manual (Change 2).
+    if (r.warranty_summary) {
+      const rows = Object.entries(r.warranty_summary).map(([k, val]) =>
+        '<div class="wrow"><span class="wk">' + escapeHtml(String(k).replace(/_/g, " ")) +
+        '</span><span class="wv">' + escapeHtml(String(val)) + '</span></div>').join("");
+      body += '<div class="wsum"><div class="wsum-h">Warranty terms</div>' + rows + '</div>';
+    }
+
+    if (r.download_url) {
+      const label = extracted ? '📄 Open manual (contains warranty)' : '📄 Open PDF';
+      body += '<a class="openbtn" href="' + attr(r.download_url) +
+        '" target="_blank" rel="noopener">' + label + '</a>';
+    }
+  } else {
+    if (r.failure_summary) {
+      body += '<div class="failwhy">ⓘ ' + escapeHtml(r.failure_summary) + '</div>';
+    }
+    if (r.attempts && r.attempts.length) {
+      const rows = r.attempts.map(a =>
+        '<div class="attempt ' + (a.accepted ? "acc" : "rej") + '">' +
+        '<div class="u">' + escapeHtml(a.url || "(strategy produced no candidate)") + '</div>' +
+        '<div class="r">' + escapeHtml("[" + a.strategy + "] " + a.reason) + '</div></div>'
+      ).join("");
+      body += '<div class="empty">No document passed validation. ' +
+        r.attempts.length + ' candidate(s) were tried:</div>' +
+        '<details class="attempts" open><summary>Show attempts</summary>' + rows + '</details>';
+    } else {
+      body += '<div class="empty">No candidates were produced by any strategy ' +
+        '(check your SerpAPI key/quota, or try a more common model).</div>';
+    }
+  }
+
+  el.innerHTML =
+    '<div class="doc-head"><div class="doc-title">' + escapeHtml(r.doc_type) + '</div>' +
+    '<div>' + badge + cacheTag + '</div></div>' + body;
+  return el;
+}
+
+function sourceUrl(r) {
+  // r.source looks like "serpapi_search: https://..."; show the URL part.
+  if (!r.source) return "";
+  const idx = r.source.indexOf("http");
+  return idx >= 0 ? r.source.slice(idx) : r.source;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function attr(s) { return escapeHtml(s); }
+</script>
+</body>
+</html>
